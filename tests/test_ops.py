@@ -11,20 +11,21 @@ from invariant.ops import KEY_TILE, pad_to_tiles, tile_attention, tiled_linear
 from conftest import bitwise_equal
 
 
+@pytest.mark.parametrize("tile", [16, 64])
 @pytest.mark.parametrize("k,n", [(64, 192), (128, 384), (512, 128), (128, 257)])
-def test_tiled_linear_rows_do_not_depend_on_batch(k, n):
+def test_tiled_linear_rows_do_not_depend_on_batch(k, n, tile):
     g = torch.Generator().manual_seed(k + n)
     w = torch.randn(n, k, generator=g) * 0.05
     x = torch.randn(300, k, generator=g)
-    full = tiled_linear(x, w)
+    full = tiled_linear(x, w, tile)
     for m in [1, 2, 3, 5, 7, 15, 16, 17, 33, 64, 255]:
-        assert bitwise_equal(tiled_linear(x[:m], w), full[:m]), m
+        assert bitwise_equal(tiled_linear(x[:m], w, tile), full[:m]), m
     perm = torch.randperm(300, generator=g)
-    assert bitwise_equal(tiled_linear(x[perm], w), full[perm])
+    assert bitwise_equal(tiled_linear(x[perm], w, tile), full[perm])
     # the same row next to entirely different rows
     other = torch.randn(40, k, generator=g)
     mixed = torch.cat([other[:13], x[7:8], other[13:]])
-    assert bitwise_equal(tiled_linear(mixed, w)[13], full[7])
+    assert bitwise_equal(tiled_linear(mixed, w, tile)[13], full[7])
 
 
 def test_tiled_linear_matches_float64():
