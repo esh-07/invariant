@@ -1,0 +1,22 @@
+[project]
+name = "invariant"
+version = "0.1.0"
+description = "Batch-invariant float32 inference in plain PyTorch: what varies on CPU, how to fix it, what it costs"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["torch>=2.2", "numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "matplotlib"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["invariant"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
