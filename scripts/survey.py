@@ -95,10 +95,15 @@ def padding_variants(fn, q, k, v, L: int, g: torch.Generator) -> list[torch.Tens
 
 
 def merge(per_length: list[list[torch.Tensor]]) -> dict:
-    """Summaries over several context lengths: the worst one, and how many lengths vary at all."""
+    """Summaries over several context lengths. Each length probes a different
+    query (the one at position L-1), so results are only comparable within one
+    length: `variants` is the number of paddings per length, `distinct` the
+    most distinct results at any one length, and `lengths_varying` how many
+    lengths vary at all."""
     s = [summarize(r) for r in per_length]
+    assert len({x["variants"] for x in s}) == 1
     return {
-        "variants": sum(x["variants"] for x in s),
+        "variants": s[0]["variants"],
         "distinct": max(x["distinct"] for x in s),
         "max_abs_diff": max(x["max_abs_diff"] for x in s),
         "lengths_varying": f"{sum(x['distinct'] > 1 for x in s)} of {len(s)}",

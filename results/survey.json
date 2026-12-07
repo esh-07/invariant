@@ -121,7 +121,7 @@
   {
    "op": "SDPA",
    "source": "masked padding keys (0-63)",
-   "variants": 320,
+   "variants": 64,
    "distinct": 4,
    "max_abs_diff": 8.940696716308594e-08,
    "lengths_varying": "4 of 5",
@@ -158,7 +158,7 @@
   {
    "op": "manual (matmul, softmax, matmul)",
    "source": "masked padding keys (0-63)",
-   "variants": 320,
+   "variants": 64,
    "distinct": 3,
    "max_abs_diff": 2.9802322387695312e-08,
    "lengths_varying": "4 of 5",
@@ -195,7 +195,7 @@
   {
    "op": "tile_attention (invariant)",
    "source": "masked padding keys (0-63)",
-   "variants": 320,
+   "variants": 64,
    "distinct": 1,
    "max_abs_diff": 0.0,
    "lengths_varying": "0 of 5",

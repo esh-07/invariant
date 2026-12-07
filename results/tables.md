@@ -16,15 +16,15 @@
 | softmax over the vocabulary | rows in the call (1-256) | 1 distinct of 256 | 0 |
 | log_softmax over the vocabulary | rows in the call (1-256) | 1 distinct of 256 | 0 |
 | SDPA | decode rows in the call (1-64) | 1 distinct of 5 | 0 |
-| SDPA | masked padding keys (0-63) | 4 distinct of 320; 4 of 5 context lengths vary | 8.9e-08 |
+| SDPA | masked padding keys (0-63) | up to 4 distinct of 64 per context length; 4 of 5 context lengths vary | 8.9e-08 |
 | SDPA | prefill vs decode (each position) | 191 of 192 positions differ | 1.1e-06 |
 | SDPA | chunked prefill size (1-100 vs whole) | 5 distinct of 7 | 1.1e-06 |
 | manual (matmul, softmax, matmul) | decode rows in the call (1-64) | 2 distinct of 5 | 1.2e-07 |
-| manual (matmul, softmax, matmul) | masked padding keys (0-63) | 3 distinct of 320; 4 of 5 context lengths vary | 3.0e-08 |
+| manual (matmul, softmax, matmul) | masked padding keys (0-63) | up to 3 distinct of 64 per context length; 4 of 5 context lengths vary | 3.0e-08 |
 | manual (matmul, softmax, matmul) | prefill vs decode (each position) | 191 of 192 positions differ | 6.0e-07 |
 | manual (matmul, softmax, matmul) | chunked prefill size (1-100 vs whole) | 3 distinct of 7 | 6.0e-07 |
 | tile_attention (invariant) | decode rows in the call (1-64) | 1 distinct of 5 | 0 |
-| tile_attention (invariant) | masked padding keys (0-63) | 1 distinct of 320; 0 of 5 context lengths vary | 0 |
+| tile_attention (invariant) | masked padding keys (0-63) | 1 distinct of 64 per context length; 0 of 5 context lengths vary | 0 |
 | tile_attention (invariant) | prefill vs decode (each position) | 0 of 192 positions differ | 0 |
 | tile_attention (invariant) | chunked prefill size (1-100 vs whole) | 1 distinct of 7 | 0 |
 | paged gather (index_select of pages) | page size (1-256) | 1 distinct of 5 | 0 |

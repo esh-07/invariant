@@ -32,12 +32,15 @@ def survey_table(d: dict) -> str:
     for r in d["rows"]:
         if r.get("distinct") is None:
             varies = f"{r['positions_differing']} of {r['variants']} positions differ"
+        elif r.get("lengths_varying"):
+            # padding rows: a different probe query at each context length
+            upto = "up to " if r["distinct"] > 1 else ""
+            varies = (f"{upto}{r['distinct']} distinct of {r['variants']} per context length; "
+                      f"{r['lengths_varying']} context lengths vary")
         else:
             varies = f"{r['distinct']} distinct of {r['variants']}"
             if r.get("groups") and r["distinct"] > 1:
                 varies += f" (same bits within {r['groups'].replace(' | ', ' / ')} rows)"
-            if r.get("lengths_varying"):
-                varies += f"; {r['lengths_varying']} context lengths vary"
         rows.append([r["op"], r["source"], varies, sci(r["max_abs_diff"])])
     return table(["op", "what changes", "results for the same row", "max abs diff"], rows, "llll")
 
