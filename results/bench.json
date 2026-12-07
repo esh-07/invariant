@@ -1,0 +1,174 @@
+{
+ "meta": {
+  "threads": 1,
+  "torch": "2.15.0+cu132",
+  "quick": false,
+  "seconds": 178.8
+ },
+ "micro": [
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "1 rows",
+   "default_us": 5.055289499978244,
+   "invariant_us": 26.352286000474123,
+   "invariant_tile64_us": 56.73582150029688
+  },
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "4 rows",
+   "default_us": 6.747081999492366,
+   "invariant_us": 26.269259997206973,
+   "invariant_tile64_us": 56.610210001963424
+  },
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "16 rows",
+   "default_us": 16.0326399927726,
+   "invariant_us": 23.373224001261406,
+   "invariant_tile64_us": 56.8159919930622
+  },
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "64 rows",
+   "default_us": 42.05841932778111,
+   "invariant_us": 77.39070966753417,
+   "invariant_tile64_us": 52.938161271383926
+  },
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "256 rows",
+   "default_us": 146.9891428444368,
+   "invariant_us": 309.9847144767409,
+   "invariant_tile64_us": 203.7069999849856
+  },
+  {
+   "op": "linear qkv [128->384]",
+   "shape": "1024 rows",
+   "default_us": 658.5829996765824,
+   "invariant_us": 1472.4809989274945,
+   "invariant_tile64_us": 1000.9249999711756
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "1 rows",
+   "default_us": 5.277972999465419,
+   "invariant_us": 46.71724250056286,
+   "invariant_tile64_us": 89.3281085000126
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "4 rows",
+   "default_us": 6.929936000233283,
+   "invariant_us": 46.808242001134204,
+   "invariant_tile64_us": 89.45690399923478
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "16 rows",
+   "default_us": 35.0164319970645,
+   "invariant_us": 43.049664003774524,
+   "invariant_tile64_us": 88.71529600583017
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "64 rows",
+   "default_us": 70.26267743522993,
+   "invariant_us": 150.58558065286508,
+   "invariant_tile64_us": 79.10509673585634
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "256 rows",
+   "default_us": 212.2595713964464,
+   "invariant_us": 621.457714130104,
+   "invariant_tile64_us": 309.83442853279746
+  },
+  {
+   "op": "linear fc_out [512->128]",
+   "shape": "1024 rows",
+   "default_us": 980.7839996938128,
+   "invariant_us": 2562.411998951575,
+   "invariant_tile64_us": 1364.1249988722848
+  },
+  {
+   "op": "attention, decode",
+   "shape": "1 queries, context <= 192",
+   "default_us": 14.64131999455276,
+   "invariant_us": 204.95210000262887
+  },
+  {
+   "op": "attention, decode",
+   "shape": "16 queries, context <= 192",
+   "default_us": 333.51308335719904,
+   "invariant_us": 3822.10825000584
+  },
+  {
+   "op": "attention, decode",
+   "shape": "64 queries, context <= 192",
+   "default_us": 1293.7463337342099,
+   "invariant_us": 20457.384333591715
+  },
+  {
+   "op": "attention, decode",
+   "shape": "256 queries, context <= 192",
+   "default_us": 8248.393000030774,
+   "invariant_us": 91229.51900098997
+  },
+  {
+   "op": "attention, prefill",
+   "shape": "one 192-token chunk",
+   "default_us": 218.5331999498885,
+   "invariant_us": 33502.45580004412
+  }
+ ],
+ "end_to_end": [
+  {
+   "what": "engine, 64 requests x 64 tokens, 8 concurrent",
+   "unit": "generated tok/s",
+   "default": 1840.709517445229,
+   "invariant": 818.1923414763595,
+   "default_runs": [
+    1840.709517445229,
+    2536.2553428765195,
+    1758.1830256013611
+   ],
+   "invariant_runs": [
+    818.1923414763595,
+    1144.3672177802357,
+    775.4997426558197
+   ]
+  },
+  {
+   "what": "engine, 64 requests x 64 tokens, 64 concurrent",
+   "unit": "generated tok/s",
+   "default": 3657.700306995217,
+   "invariant": 1470.1217600353866,
+   "default_runs": [
+    3540.0375030859063,
+    3657.700306995217,
+    4031.3385630347425
+   ],
+   "invariant_runs": [
+    1406.7310300072688,
+    1506.8130509800287,
+    1470.1217600353866
+   ]
+  },
+  {
+   "what": "trainer forward + backward, padded batch 64 x 192",
+   "unit": "tokens/s",
+   "default": 9107.672057535498,
+   "invariant": 274.81405322222116,
+   "default_runs": [
+    10775.351586324463,
+    6796.622092980022,
+    9107.672057535498
+   ],
+   "invariant_runs": [
+    297.8237328217002,
+    259.1328761669026,
+    274.81405322222116
+   ]
+  }
+ ]
+}

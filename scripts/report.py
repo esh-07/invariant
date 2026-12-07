@@ -35,7 +35,7 @@ def survey_table(d: dict) -> str:
         else:
             varies = f"{r['distinct']} distinct of {r['variants']}"
             if r.get("groups") and r["distinct"] > 1:
-                varies += f" ({r['groups']})"
+                varies += f" (same bits within {r['groups'].replace(' | ', ' / ')} rows)"
             if r.get("lengths_varying"):
                 varies += f"; {r['lengths_varying']} context lengths vary"
         rows.append([r["op"], r["source"], varies, sci(r["max_abs_diff"])])
