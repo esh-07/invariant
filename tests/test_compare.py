@@ -3,7 +3,10 @@
 import torch
 
 from invariant.compare import flip_probability, resample
-from invariant.sampler import sample
+from invariant.engine import Engine, EngineConfig
+from invariant.ops import DEFAULT
+
+from conftest import make_requests
 
 
 def test_identical_logits_never_flip():
@@ -36,8 +39,16 @@ def test_small_perturbation_scales_linearly():
     assert p1 > 0 and abs(p2 / p1 - 2) < 0.05
 
 
-def test_resample_replays_the_engine_rng():
-    logits = torch.randn(10, 257, generator=torch.Generator().manual_seed(3))
-    gen = torch.Generator().manual_seed(42)
-    direct = [sample(logits[t : t + 1], [1.0], [gen])[0] for t in range(10)]
-    assert resample(logits, 42) == direct
+def test_resample_replays_the_engine_rng(model):
+    """compare_forced decides whether a trainer row diverged by replaying the
+    sequence's RNG on the trainer's logits, so `resample` on the engine's own
+    logits has to give back exactly the tokens the engine drew: batched
+    sampling, mixed temperatures, chunked prefill and preemption included."""
+    reqs = make_requests(seed=5, n=16, max_prompt=40, max_new=20)
+    eng = Engine(model, DEFAULT, EngineConfig(record_logits=True, max_num_seqs=8, chunk_size=7,
+                                              max_batched_tokens=32, num_blocks=10))
+    fin = eng.run(reqs)
+    assert eng.stats.max_decode_batch > 1 and eng.stats.preemptions > 0
+    assert {r.temperature for r in reqs} == {0.0, 1.0}
+    for s in fin.values():
+        assert resample(torch.stack(s.logits), s.req.seed, s.req.temperature) == s.tokens[s.prompt_len :]
