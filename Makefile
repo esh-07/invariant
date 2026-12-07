@@ -1,4 +1,4 @@
-# Everything runs on CPU, one thread. `make all` takes about 25 minutes on a
+# Everything runs on CPU, one thread. `make all` (tests, experiments, figures) takes about 12 minutes on a
 # shared 4-core machine; every target can be run on its own.
 PY := OMP_NUM_THREADS=1 PYTHONPATH=. python3
 
