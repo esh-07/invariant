@@ -300,6 +300,8 @@ class Engine:
         for seq, n in batch:
             seq.num_computed += n
             st.tokens_computed += n
+        if not rows:
+            return
         toks = sample(logits, [s.req.temperature for s in rows], [s.generator for s in rows])
         logp = torch.log_softmax(logits, dim=-1)
         for r, (seq, tok) in enumerate(zip(rows, toks)):

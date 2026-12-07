@@ -66,6 +66,8 @@ def tiled_linear(x: torch.Tensor, w: torch.Tensor, tile: int = TILE_ROWS) -> tor
     lead, k = x.shape[:-1], x.shape[-1]
     x2 = x.reshape(-1, k).contiguous()
     m = x2.shape[0]
+    if m == 0:
+        return x.new_zeros(*lead, w.shape[0])
     pad = (-m) % tile
     if pad:
         x2 = torch.cat([x2, x2.new_zeros(pad, k)])
