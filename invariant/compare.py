@@ -16,18 +16,20 @@ def flip_probability(a: torch.Tensor, b: torch.Tensor, temperature: float = 1.0)
     """Per row, the probability that inverse-CDF sampling with one shared uniform
     picks different tokens from logits `a` and from logits `b` ([n, V] each).
 
-    Token v is picked when u falls in [F(v-1), F(v)). The two picks agree with
-    probability sum_v |[Fa(v-1), Fa(v)) n [Fb(v-1), Fb(v))|. Computed in float64,
-    the same way `sampler.sample` builds its CDF.
+    Token v is picked when u falls in [F(v-1), F(v)). The picks differ with
+    probability sum_v (|a_v| - |a_v n b_v|), where a_v and b_v are those intervals
+    under the two CDFs. Summing the per-token deficits (rather than computing
+    1 - total overlap) makes identical logits give exactly 0 and keeps the
+    result accurate to ~1e-15 when it is ~1e-6. Computed in float64, the same
+    way `sampler.sample` builds its CDF.
     """
     fa = torch.softmax(a.double() / temperature, -1).cumsum(-1)
     fb = torch.softmax(b.double() / temperature, -1).cumsum(-1)
     fa, fb = fa / fa[:, -1:], fb / fb[:, -1:]
     zero = torch.zeros(fa.shape[0], 1, dtype=torch.float64)
-    lo = torch.maximum(torch.cat([zero, fa[:, :-1]], 1), torch.cat([zero, fb[:, :-1]], 1))
-    hi = torch.minimum(fa, fb)
-    same = (hi - lo).clamp_min(0).sum(-1)
-    return (1.0 - same).clamp_min(0.0)
+    fa0, fb0 = torch.cat([zero, fa[:, :-1]], 1), torch.cat([zero, fb[:, :-1]], 1)
+    overlap = (torch.minimum(fa, fb) - torch.maximum(fa0, fb0)).clamp_min(0)
+    return ((fa - fa0) - overlap).clamp_min(0).sum(-1)
 
 
 def resample(logits: torch.Tensor, seed: int, temperature: float = 1.0) -> list[int]:
