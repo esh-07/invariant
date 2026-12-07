@@ -52,7 +52,9 @@ def micro(quick: bool) -> list[dict]:
             inner = max(1, 2000 // m)
             a = timeit(lambda: F.linear(x, w), reps, inner)
             b = timeit(lambda: tiled_linear(x, w), reps, inner)
-            rows.append({"op": label, "shape": f"{m} rows", "default_us": a * 1e6, "invariant_us": b * 1e6})
+            c = timeit(lambda: tiled_linear(x, w, tile=64), reps, inner)
+            rows.append({"op": label, "shape": f"{m} rows", "default_us": a * 1e6, "invariant_us": b * 1e6,
+                         "invariant_tile64_us": c * 1e6})
     H, Dh, S = 4, 32, 192
     for B in [1, 16, 64, 256]:
         q = torch.randn(B, H, Dh, generator=g)
