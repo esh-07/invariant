@@ -14,7 +14,9 @@ quick:
 	$(PY) scripts/onpolicy.py --quick
 	$(PY) scripts/bench.py --quick
 
-# About 5 minutes. Without it the scripts fall back to a seeded random init.
+# The checkpoint is committed, so this only runs if it has been deleted. It
+# trains for 5 minutes of wall-clock time, so a retrain takes a different
+# number of steps and changes every default-ops number in results/.
 checkpoints/char-gpt.pt:
 	$(PY) scripts/train.py --minutes 5
 

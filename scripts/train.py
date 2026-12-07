@@ -4,6 +4,12 @@ Adapted from my fanout repo. Nothing in this repo needs a good model: the
 invariance results hold for any weights. The checkpoint exists so that the
 token-flip counts are measured on a model with realistic, peaked next-byte
 distributions rather than the near-uniform ones of a random init.
+
+The step count and the learning-rate schedule follow wall-clock time, so a
+rerun takes a different number of steps and gives different weights. The
+checkpoint behind the committed results is committed itself
+(checkpoints/char-gpt.pt, 789 steps); retraining it changes every default-ops
+number in results/.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ import torch.nn.functional as F
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+DEFAULT_OUT = ROOT / "checkpoints" / "char-gpt.pt"
 
 from invariant.corpus import load_split  # noqa: E402
 from invariant.model import GPT, ModelConfig  # noqa: E402
@@ -47,7 +54,7 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--seq", type=int, default=256)
     ap.add_argument("--lr", type=float, default=3e-3)
-    ap.add_argument("--out", default=str(ROOT / "checkpoints" / "char-gpt.pt"))
+    ap.add_argument("--out", default=str(DEFAULT_OUT))
     args = ap.parse_args()
 
     torch.set_num_threads(1)
@@ -93,10 +100,14 @@ def main() -> None:
         "heldout_loss": evaluate(model, heldout, args.seq, 64),
     }
     print(json.dumps(final))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"config": cfg.__dict__, "model": model.state_dict()}, args.out)
-    (ROOT / "results").mkdir(exist_ok=True)
-    (ROOT / "results" / "train_log.json").write_text(json.dumps({"log": log, "final": final}, indent=1))
+    out = Path(args.out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"config": cfg.__dict__, "model": model.state_dict()}, out)
+    # results/train_log.json describes the committed checkpoint; a run written
+    # anywhere else logs next to its own checkpoint instead of overwriting it.
+    log_path = ROOT / "results" / "train_log.json" if out == DEFAULT_OUT else out.with_name(out.stem + "_log.json")
+    log_path.parent.mkdir(exist_ok=True)
+    log_path.write_text(json.dumps({"log": log, "final": final}, indent=1))
 
 
 if __name__ == "__main__":

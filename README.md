@@ -49,7 +49,7 @@ LayerNorm, softmax and log_softmax are left alone: the survey found them already
 
 ### Setup
 
-- Model: the 821,632-parameter byte-level GPT above, trained for 5 minutes on one CPU thread on CPython's stdlib source (`scripts/train.py`; held-out loss 1.21 nats/byte). It only needs to produce realistic, peaked next-byte distributions; nothing here depends on its quality.
+- Model: the 821,632-parameter byte-level GPT above, trained for 5 minutes (789 steps) on one CPU thread on CPython's stdlib source (`scripts/train.py`; held-out loss 1.21 nats/byte). It only needs to produce realistic, peaked next-byte distributions; nothing here depends on its quality. The checkpoint is committed (`checkpoints/char-gpt.pt`, 3.3 MB), because every default-ops number below depends on these exact weights.
 - Workload: 32 target requests, each a random 32-128 byte window of held-out stdlib source, sampling 64 bytes at temperature 1 with its own RNG seed. Fillers for the larger batches are 224 more requests drawn the same way.
 - Reference: each target run alone (`max_num_seqs=1`), whole prompt in one prefill chunk, 16-slot KV pages. Every other run of the same targets is compared with it position by position, up to and including the first position where the sampled tokens differ (after that the contexts differ and the logits are not comparable).
 - Flips: at temperature 1 a token flips only if the shared uniform falls between the two runs' CDF boundaries, which at these differences is rare, so I also compute the exact probability of that per position (`invariant/compare.py`: the sum over tokens of each token's CDF interval minus its overlap with the other run's) and report it as expected flips per million sampled tokens.
@@ -227,12 +227,13 @@ Each microbenchmark is the median of 7 timed repeats; each end-to-end number is 
 ```
 pip install torch numpy matplotlib 'pytest>=7'
 make test           # 42 tests, about 3 s
-make checkpoint     # 5 min: trains checkpoints/char-gpt.pt (not committed)
-make experiments    # about 12 min on one thread
+make experiments    # about 12 min on one thread, with the committed checkpoint
 make figures        # figure and README tables from results/*.json
 ```
 
-Measured wall-clock on the shared 4-core VM, one thread each: training 5 min (a fixed budget), `survey.py` 2 s, `variation.py` 5.0 min, `onpolicy.py` 3.6 min, `bench.py` 3.0 min. Each script has `--quick` for a smoke test (`make quick`, under a minute), which writes `results/*_quick.json` and leaves the committed results alone. Without a checkpoint every script falls back to a seeded random init; the invariance results hold for any weights, but the flip rates would change. Every bitwise result and every count is deterministic on a given machine; only the timings in `bench.json` vary between runs.
+All results were measured with the committed `checkpoints/char-gpt.pt` (sha256 `4bc40f3b4365fd4c9b5981e431d697435e00d46e44a5cc44cd6e2a8b43ccdc37`). `make checkpoint` retrains it only if the file is missing. Training stops on a wall-clock budget and its learning-rate schedule follows elapsed time, so a retrain takes a different number of steps (789 here) and gives different weights depending on the machine and its load. The invariant-ops zeros would hold for those weights too, but every default-ops count, difference and flip rate would change.
+
+Measured wall-clock on the shared 4-core VM, one thread each: training 5 min, `survey.py` 2 s, `variation.py` 5.0 min, `onpolicy.py` 3.6 min, `bench.py` 3.0 min. Each script has `--quick` for a smoke test (`make quick`, under a minute), which writes `results/*_quick.json` and leaves the committed results alone. Without a checkpoint every script falls back to a seeded random init; the invariance results hold for any weights, but the flip rates would change. Given the committed checkpoint, every bitwise result and every count is deterministic on a given machine; only the timings (`bench.json`, and the wall-clock seconds recorded in the other files) vary between runs.
 
 ## Layout
 
@@ -252,6 +253,7 @@ scripts/
   bench.py      per-op and end-to-end cost
   plots.py, report.py   figure and README tables from results/*.json
 tests/          property tests: bitwise invariance, float64 closeness, determinism
+checkpoints/char-gpt.pt   the trained weights every result was measured with
 ```
 
 ## License
