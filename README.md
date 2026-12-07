@@ -232,7 +232,7 @@ make experiments    # about 12 min on one thread
 make figures        # figure and README tables from results/*.json
 ```
 
-Measured wall-clock on the shared 4-core VM, one thread each: training 5 min (a fixed budget), `survey.py` 2 s, `variation.py` 5.0 min, `onpolicy.py` 3.6 min, `bench.py` 3.0 min. Each script has `--quick` for a smoke test (`make quick`, about 1.5 min), which writes `results/*_quick.json` and leaves the committed results alone. Without a checkpoint every script falls back to a seeded random init; the invariance results hold for any weights, but the flip rates would change. Every bitwise result and every count is deterministic on a given machine; only the timings in `bench.json` vary between runs.
+Measured wall-clock on the shared 4-core VM, one thread each: training 5 min (a fixed budget), `survey.py` 2 s, `variation.py` 5.0 min, `onpolicy.py` 3.6 min, `bench.py` 3.0 min. Each script has `--quick` for a smoke test (`make quick`, under a minute), which writes `results/*_quick.json` and leaves the committed results alone. Without a checkpoint every script falls back to a seeded random init; the invariance results hold for any weights, but the flip rates would change. Every bitwise result and every count is deterministic on a given machine; only the timings in `bench.json` vary between runs.
 
 ## Layout
 
