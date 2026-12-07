@@ -155,7 +155,7 @@ Fixing one op is not enough, but which one matters depends on the source:
 
 With default ops, 67% to 90% of the sampled tokens have a nonzero gap between the logprob the sampler recorded and the one the trainer computes, the importance ratios spread over about 1 ± 1e-5, and the mean per-token KL is 4e-13 to 1e-12. With invariant ops every gap is exactly zero, every ratio is exactly 1 and the KL is exactly 0 at all five steps, while the toy reward climbed from 0.49 to 0.99, so the weights moved a long way between checks. The rewards were identical in the two runs at every step: no rollout differed by a single token, which is what the flip rates above predict. The default run's problem is not different rollouts but a trainer that scores the rollouts it did get slightly differently from the sampler that drew them.
 
-Gaps this small do nothing to a 5-step toy run. The argument for exactness is that it turns "the ratio should be 1" from an approximation into a checkable invariant: an RL framework can assert it, and then any nonzero ratio is a bug rather than noise.
+Gaps this small do nothing to a 5-step toy run. The argument for exactness is that it turns "the ratio should be 1" from an approximation into a checkable invariant: an RL framework can assert it, and then any ratio other than exactly 1 (any nonzero log-ratio) is a bug rather than noise.
 
 ### What it costs
 
@@ -197,14 +197,14 @@ Each microbenchmark is the median of 7 timed repeats; each end-to-end number is 
 
 ### Predictions
 
-`PREDICTIONS.md` was committed before any measurement script ran (commit `bea0316`). P1 was informed by a scratch probe I ran before writing it, which the file says.
+`PREDICTIONS.md` was committed before any measurement script ran (commit `bea0316`). P1 was informed by a scratch probe I ran before writing it, which the file says. P3, and P5's claim that invariant ops leave no trainer-sampler gap, were not blind either, which the file does not say: the property tests committed one commit earlier (`e559812`) already checked both on a small random-init model. For those the measurements confirmed a design requirement on the trained model rather than testing a prediction.
 
 - **P1, which ops vary (informed by the probe): held.** `F.linear` varies with the row count in three groups; norms and softmax don't; SDPA varies with prefill vs decode, chunking and padding but not with the number of decode rows; a gather changes nothing. The padding part only holds for contexts that don't end on a multiple of 16, which I had not anticipated.
 - **P2, default ops on the workload: mostly held, two misses.** I predicted every condition would change the logits; 32-slot pages and a single contiguous page did not. I predicted max differences between 1e-7 and 1e-5; the largest were up to 1.8e-5. The flip predictions held: no divergent sequence anywhere (I predicted fewer than 1 per condition) and at most 6.5 expected flips per million tokens (predicted below 10).
-- **P3, invariant ops are exact everywhere: held.**
+- **P3, invariant ops are exact everywhere: held**, as the tests had already shown on a random-init model.
 - **P4, one fix is not enough: held, but my reason for the linear-only case was wrong.** Linear-only still varies with batch composition from 16 concurrent requests on, but because the token budget splits prompts into chunks, not because decode attention is padded to the longest context; that padding is to whole 16-slot pages and SDPA ignores it. The predicted exception (attention-only is exact across page sizes) held.
 - **P5, trainer vs sampler: held.** 67-90% of tokens have a gap with default ops (predicted more than half), the max gap is 0.8e-5 to 1.4e-5 (predicted around 1e-5), mean per-token KL 4e-13 to 1e-12 (predicted 1e-12 or smaller), and exactly zero with invariant ops at every step.
-- **P6, cost: mostly failed.** The engine came in at 2.2-2.5x slower, inside my 1.5-3x. Everything else was worse than predicted: tiled linear is 1.8-2.9x slower at 64 rows and more (predicted within 1.5x), tile attention 11-153x (predicted 3-10x), and the trainer's forward and backward 33x (predicted 2-4x).
+- **P6, cost: mostly failed.** The engine came in at 2.2-2.5x slower, inside my 1.5-3x, and tiled linear was several times slower at 1 row, as predicted (5.2x for qkv, 8.9x for fc_out). The rest was worse than predicted: tiled linear is 1.8-2.9x slower at 64 rows and more (predicted within 1.5x), and tile attention 11-153x (predicted 3-10x). I predicted the trainer's forward alone would be 2-4x slower, but `bench.py` only times forward and backward together (33x slower), so that item was never measured and I can't score it.
 
 ### What surprised me
 
