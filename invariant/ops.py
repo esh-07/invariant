@@ -107,35 +107,63 @@ def tile_attention(
     position; it attends to keys 0..pos of its sequence.
     """
     R, H, Dh = q.shape
-    S = k_ctx.shape[1]
+    N, S = k_ctx.shape[:2]
     assert S % KEY_TILE == 0, "pad the context with pad_to_tiles first"
-    nt = S // KEY_TILE
-    scale = Dh**-0.5
-    kt = k_ctx.view(k_ctx.shape[0], nt, KEY_TILE, H, Dh)
-    vt = v_ctx.view(v_ctx.shape[0], nt, KEY_TILE, H, Dh)
-    key_pos = torch.arange(S).view(1, nt, KEY_TILE, 1)
-    step = max(1, _ROW_CHUNK_TILES // nt)
-    outs = []
-    for r0 in range(0, R, step):
-        qq, ss, pp = q[r0 : r0 + step], row_seq[r0 : r0 + step], pos[r0 : r0 + step]
-        r = qq.shape[0]
-        k, v = kt[ss], vt[ss]  # [r, nt, KEY_TILE, H, Dh]
-        s = (qq.view(r, 1, 1, H, Dh) * k).sum(-1) * scale  # [r, nt, KEY_TILE, H]
-        valid = key_pos <= pp.view(r, 1, 1, 1)
-        s = s.masked_fill(~valid, float("-inf"))
-        m = s.amax(dim=(1, 2), keepdim=True).detach()  # max is exact in any order
-        p = torch.exp(s - m)  # exactly 0 where masked
-        o_tiles = torch.where(valid.unsqueeze(-1), p.unsqueeze(-1) * v, 0.0).sum(2)  # [r, nt, H, Dh]
-        l_tiles = p.sum(2)  # [r, nt, H]
-        last = pp // KEY_TILE
-        acc_o = q.new_zeros(r, H, Dh)
-        acc_l = q.new_zeros(r, H)
-        for t in range(nt):  # one tile at a time, in position order
-            use = (last >= t).view(r, 1)
-            acc_l = torch.where(use, acc_l + l_tiles[:, t], acc_l)
-            acc_o = torch.where(use.unsqueeze(-1), acc_o + o_tiles[:, t], acc_o)
-        outs.append(acc_o / acc_l.unsqueeze(-1))
-    return torch.cat(outs)
+    kt = k_ctx.view(N, S // KEY_TILE, KEY_TILE, H, Dh)
+    vt = v_ctx.view(N, S // KEY_TILE, KEY_TILE, H, Dh)
+    out = q.new_empty(R, H, Dh)
+    # Rows come in runs from one sequence (a prefill chunk, a trainer sequence)
+    # or alone (a decode). A run reads its sequence's keys as a broadcast view;
+    # lone rows are batched with a gather. Either way each row goes through
+    # _attend_rows, whose per-row arithmetic does not depend on the grouping.
+    rs = row_seq.tolist()
+    singles: list[int] = []
+    i = 0
+    while i < R:
+        j = i + 1
+        while j < R and rs[j] == rs[i]:
+            j += 1
+        if j - i == 1:
+            singles.append(i)
+        else:
+            nt = int(pos[i:j].max()) // KEY_TILE + 1
+            step = max(1, _ROW_CHUNK_TILES // nt)
+            for r0 in range(i, j, step):
+                r1 = min(j, r0 + step)
+                out[r0:r1] = _attend_rows(q[r0:r1], kt[rs[i], :nt].unsqueeze(0), vt[rs[i], :nt].unsqueeze(0), pos[r0:r1])
+        i = j
+    if singles:
+        idx = torch.tensor(singles)
+        nt = int(pos[idx].max()) // KEY_TILE + 1
+        step = max(1, _ROW_CHUNK_TILES // nt)
+        for c0 in range(0, len(singles), step):
+            ii = idx[c0 : c0 + step]
+            ss = row_seq[ii]
+            out[ii] = _attend_rows(q[ii], kt[ss, :nt], vt[ss, :nt], pos[ii])
+    return out
+
+
+def _attend_rows(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, pos: torch.Tensor) -> torch.Tensor:
+    """q [r, H, Dh]; k, v [r or 1, nt, KEY_TILE, H, Dh] covering at least every
+    row's own tiles; pos [r]. Tiles past a row's position contribute nothing."""
+    r, H, Dh = q.shape
+    nt = k.shape[1]
+    key_pos = torch.arange(nt * KEY_TILE).view(1, nt, KEY_TILE, 1)
+    s = (q.view(r, 1, 1, H, Dh) * k).sum(-1) * Dh**-0.5  # [r, nt, KEY_TILE, H]
+    valid = key_pos <= pos.view(r, 1, 1, 1)
+    s = s.masked_fill(~valid, float("-inf"))
+    m = s.amax(dim=(1, 2), keepdim=True).detach()  # max is exact in any order
+    p = torch.exp(s - m)  # exactly 0 where masked
+    o_tiles = torch.where(valid.unsqueeze(-1), p.unsqueeze(-1) * v, 0.0).sum(2)  # [r, nt, H, Dh]
+    l_tiles = p.sum(2)  # [r, nt, H]
+    last = pos // KEY_TILE
+    acc_o = q.new_zeros(r, H, Dh)
+    acc_l = q.new_zeros(r, H)
+    for t in range(nt):  # one tile at a time, in position order
+        use = (last >= t).view(r, 1)
+        acc_l = torch.where(use, acc_l + l_tiles[:, t], acc_l)
+        acc_o = torch.where(use.unsqueeze(-1), acc_o + o_tiles[:, t], acc_o)
+    return acc_o / acc_l.unsqueeze(-1)
 
 
 def causal_attention_dense(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, ops: Ops) -> torch.Tensor:
