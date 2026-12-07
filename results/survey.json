@@ -1,0 +1,233 @@
+{
+ "meta": {
+  "checkpoint": true,
+  "threads": 1,
+  "torch": "2.15.0+cu132",
+  "key_tile": 16,
+  "quick": false
+ },
+ "rows": [
+  {
+   "op": "F.linear qkv [128->384]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 3,
+   "max_abs_diff": 5.960464477539062e-07,
+   "groups": "1 | 2-5 | 6-256"
+  },
+  {
+   "op": "tiled_linear (invariant) qkv [128->384]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "F.linear fc [128->512]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 3,
+   "max_abs_diff": 4.76837158203125e-07,
+   "groups": "1 | 2-5 | 6-256"
+  },
+  {
+   "op": "tiled_linear (invariant) fc [128->512]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "F.linear fc_out [512->128]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 3,
+   "max_abs_diff": 7.152557373046875e-07,
+   "groups": "1 | 2-15 | 16-256"
+  },
+  {
+   "op": "tiled_linear (invariant) fc_out [512->128]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "F.linear lm_head [128->257]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 3,
+   "max_abs_diff": 1.0468065738677979e-06,
+   "groups": "1 | 2-5 | 6-256"
+  },
+  {
+   "op": "tiled_linear (invariant) lm_head [128->257]",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "LayerNorm",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "RMSNorm (F.rms_norm)",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "RMSNorm (x * rsqrt(mean(x^2)))",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "softmax over the vocabulary",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "log_softmax over the vocabulary",
+   "source": "rows in the call (1-256)",
+   "variants": 256,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "groups": "1-256"
+  },
+  {
+   "op": "SDPA",
+   "source": "decode rows in the call (1-64)",
+   "variants": 5,
+   "distinct": 1,
+   "max_abs_diff": 0.0
+  },
+  {
+   "op": "SDPA",
+   "source": "masked padding keys (0-63)",
+   "variants": 320,
+   "distinct": 4,
+   "max_abs_diff": 8.940696716308594e-08,
+   "lengths_varying": "4 of 5",
+   "per_length_distinct": {
+    "33": 4,
+    "57": 3,
+    "100": 3,
+    "150": 3,
+    "192": 1
+   }
+  },
+  {
+   "op": "SDPA",
+   "source": "prefill vs decode (each position)",
+   "variants": 192,
+   "distinct": null,
+   "positions_differing": 191,
+   "max_abs_diff": 1.0728836059570312e-06
+  },
+  {
+   "op": "SDPA",
+   "source": "chunked prefill size (1-100 vs whole)",
+   "variants": 7,
+   "distinct": 5,
+   "max_abs_diff": 1.0728836059570312e-06
+  },
+  {
+   "op": "manual (matmul, softmax, matmul)",
+   "source": "decode rows in the call (1-64)",
+   "variants": 5,
+   "distinct": 2,
+   "max_abs_diff": 1.1920928955078125e-07
+  },
+  {
+   "op": "manual (matmul, softmax, matmul)",
+   "source": "masked padding keys (0-63)",
+   "variants": 320,
+   "distinct": 3,
+   "max_abs_diff": 2.9802322387695312e-08,
+   "lengths_varying": "4 of 5",
+   "per_length_distinct": {
+    "33": 3,
+    "57": 3,
+    "100": 2,
+    "150": 2,
+    "192": 1
+   }
+  },
+  {
+   "op": "manual (matmul, softmax, matmul)",
+   "source": "prefill vs decode (each position)",
+   "variants": 192,
+   "distinct": null,
+   "positions_differing": 191,
+   "max_abs_diff": 5.960464477539062e-07
+  },
+  {
+   "op": "manual (matmul, softmax, matmul)",
+   "source": "chunked prefill size (1-100 vs whole)",
+   "variants": 7,
+   "distinct": 3,
+   "max_abs_diff": 5.960464477539062e-07
+  },
+  {
+   "op": "tile_attention (invariant)",
+   "source": "decode rows in the call (1-64)",
+   "variants": 5,
+   "distinct": 1,
+   "max_abs_diff": 0.0
+  },
+  {
+   "op": "tile_attention (invariant)",
+   "source": "masked padding keys (0-63)",
+   "variants": 320,
+   "distinct": 1,
+   "max_abs_diff": 0.0,
+   "lengths_varying": "0 of 5",
+   "per_length_distinct": {
+    "33": 1,
+    "57": 1,
+    "100": 1,
+    "150": 1,
+    "192": 1
+   }
+  },
+  {
+   "op": "tile_attention (invariant)",
+   "source": "prefill vs decode (each position)",
+   "variants": 192,
+   "distinct": null,
+   "positions_differing": 0,
+   "max_abs_diff": 0.0
+  },
+  {
+   "op": "tile_attention (invariant)",
+   "source": "chunked prefill size (1-100 vs whole)",
+   "variants": 7,
+   "distinct": 1,
+   "max_abs_diff": 0.0
+  },
+  {
+   "op": "paged gather (index_select of pages)",
+   "source": "page size (1-256)",
+   "variants": 5,
+   "distinct": 1,
+   "max_abs_diff": 0.0
+  }
+ ]
+}

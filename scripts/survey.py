@@ -77,6 +77,35 @@ def tiled(q, k, v, start: int):
 ATTN = {"SDPA": sdpa, "manual (matmul, softmax, matmul)": manual}
 
 
+PAD_LENGTHS = [33, 57, 100, 150, 192]
+
+
+def padding_variants(fn, q, k, v, L: int, g: torch.Generator) -> list[torch.Tensor]:
+    """The query at position L-1 against its L keys followed by 0..63 masked garbage keys."""
+    H, Dh = k.shape[1:]
+    extra_k = torch.randn(64, H, Dh, generator=g)
+    extra_v = torch.randn(64, H, Dh, generator=g)
+    out = []
+    for pad in range(64):
+        kk = torch.cat([k[:L], extra_k[:pad]])
+        vv = torch.cat([v[:L], extra_v[:pad]])
+        mask = (torch.arange(L + pad) < L).view(1, -1)
+        out.append(fn(q[L - 1 : L], kk, vv, mask=mask)[0])
+    return out
+
+
+def merge(per_length: list[list[torch.Tensor]]) -> dict:
+    """Summaries over several context lengths: the worst one, and how many lengths vary at all."""
+    s = [summarize(r) for r in per_length]
+    return {
+        "variants": sum(x["variants"] for x in s),
+        "distinct": max(x["distinct"] for x in s),
+        "max_abs_diff": max(x["max_abs_diff"] for x in s),
+        "lengths_varying": f"{sum(x['distinct'] > 1 for x in s)} of {len(s)}",
+        "per_length_distinct": dict(zip(PAD_LENGTHS, [x["distinct"] for x in s])),
+    }
+
+
 def attention_rows(T: int, H: int, Dh: int, g: torch.Generator) -> list[dict]:
     q = torch.randn(T, H, Dh, generator=g)
     k = torch.randn(T, H, Dh, generator=g)
@@ -98,14 +127,12 @@ def attention_rows(T: int, H: int, Dh: int, g: torch.Generator) -> list[dict]:
                 o = torch.einsum("bhs,shd->bhd", torch.softmax(s, -1), v)
             res.append(o[0])
         rows.append({"op": name, "source": "decode rows in the call (1-64)", **summarize(res)})
-        # 2. masked padding keys after the real context (a co-batched longer sequence)
-        res = []
-        for pad in [0, 1, 5, 16, 50, 100, 255]:
-            kk = torch.cat([k, torch.randn(pad, H, Dh, generator=g)])
-            vv = torch.cat([v, torch.randn(pad, H, Dh, generator=g)])
-            mask = (torch.arange(T + pad) <= p).view(1, -1)
-            res.append(fn(q[p : p + 1], kk, vv, mask=mask)[0])
-        rows.append({"op": name, "source": "masked padding keys (0-255)", **summarize(res)})
+        # 2. masked padding keys after the real context (a co-batched longer
+        # sequence, or a partly filled last KV page). Several context lengths:
+        # whether padding matters depends on where the real keys end relative
+        # to the 16-float vector width, so one length is not enough.
+        res_by_len = [padding_variants(fn, q, k, v, L, g) for L in PAD_LENGTHS if L <= T]
+        rows.append({"op": name, "source": "masked padding keys (0-63)", **merge(res_by_len)})
         # 3. prefill vs decode, at every position
         full = fn(q, k, v, causal=True)
         res_pd = [(full[t], fn(q[t : t + 1], k[: t + 1], v[: t + 1])[0]) for t in range(T)]
@@ -135,12 +162,8 @@ def attention_rows(T: int, H: int, Dh: int, g: torch.Generator) -> list[dict]:
                            torch.zeros(b, dtype=torch.long), torch.full((b,), p))
         res.append(o[0])
     rows.append({"op": name, "source": "decode rows in the call (1-64)", **summarize(res)})
-    res = []
-    for pad in [0, 1, 5, 16, 50, 100, 255]:
-        kk = torch.cat([k, torch.randn(pad, H, Dh, generator=g)])
-        vv = torch.cat([v, torch.randn(pad, H, Dh, generator=g)])
-        res.append(tiled(q[p : p + 1], kk, vv, p)[0])
-    rows.append({"op": name, "source": "masked padding keys (0-255)", **summarize(res)})
+    res_by_len = [padding_variants(lambda qq, kk, vv, mask: tiled(qq, kk, vv, L - 1), q, k, v, L, g) for L in PAD_LENGTHS if L <= T]
+    rows.append({"op": name, "source": "masked padding keys (0-63)", **merge(res_by_len)})
     full = tiled(q, k, v, 0)
     res_pd = [(full[t], tiled(q[t : t + 1], k[: t + 1], v[: t + 1], t)[0]) for t in range(T)]
     rows.append({
